@@ -1,0 +1,9 @@
+Step,Deliverable,Status
+A,Raw vs calibrated metrics,Complete
+A,Calibration bootstrap and paired deltas,Complete
+A,DCA,Complete
+B,Nested-CV permutation importance,Complete
+B,SHAP,Complete
+C,External confusion/error analysis,Complete
+D,Final synthesis,Awaiting verified A-C outputs
+E,IEEE manuscript,Awaiting verified A-C outputs and author declarations
