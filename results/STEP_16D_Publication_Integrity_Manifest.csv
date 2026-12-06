@@ -1,0 +1,14 @@
+File,Rows,Columns,Missing_Cells,SHA256,Status
+Figure_01_External_ROC_AUC.png,,,,4d40939dc4e8aef128b1d9bd5216b40d212d04d5ae4793c4546f7063826816f9,PASS
+Figure_02_Calibration_Brier.png,,,,2099cbd1ce5fade0f646647a3b2e385cae4a00092e88eb1263682bdc0ee3c4e2,PASS
+Figure_03_Decision_Curve.png,,,,bf6ab966029278d02446e3ca3f1a10b1f4bdd88692cfb597ab47f25f1cc7ef23,PASS
+Table_01_Cohort_Characteristics.csv,5.0,7.0,0.0,99cb2b4a1d0e0fde51f7d08a0f99eadfd338f3aa46140b8565a3c9a488de9ab5,PASS
+Table_02_Nested_CV.csv,12.0,20.0,0.0,97fd0907135608e11ae35ff01ce6baa48a2c00791561ef2ce1aeaeee0685e472,PASS
+Table_03_Pooled_OOF.csv,12.0,16.0,0.0,39aafd1d570a9698e028bde6f829bdb821f5246be891e27afc35891635078af2,PASS
+Table_04_External_Validation.csv,36.0,24.0,0.0,e2d1470ddd12dc85830a644dc2fd410958f047a3ebe4b2e825d7617c9902f250,PASS
+Table_05_Final_External_Ranking.csv,12.0,9.0,0.0,a8d1274f392aaef4eb0bdcdd3b2b8d09e49cb5a1342de1d5120028e1afd33130,PASS
+Table_06_Calibration.csv,144.0,28.0,0.0,92ed487e1cc53c66ad6d90c98dff1b878a4deb83288300ad1bcdf5c8cd58d1dc,PASS
+Table_07_Permutation_Importance.csv,36.0,7.0,0.0,ac2be3bf1652ea00ce82e9c372ed54edc6ebb093dfc5f1ddd5c2d671fbc8bbd2,PASS
+Table_08_SHAP_Importance.csv,36.0,4.0,0.0,8b55ec4188705211acda291dd0de6024dd71d911ed8f11376bbd7a854835d123,PASS
+Table_09_Confusion_Matrix.csv,48.0,15.0,0.0,9844a76cd956b135b388fe44dbe9286fcef17bbaa30241c9be195f8febeea279,PASS
+Table_10_Error_Profiles.csv,192.0,8.0,196.0,d79fb5854e638f63626a9b6548663ea8ebd78b87a957069a7fb33cb645fafc9c,PASS
