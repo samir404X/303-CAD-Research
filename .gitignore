@@ -247,3 +247,6 @@ ENV/
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# Restricted patient-level clinical data
+**/STEP_C_Patient_Level_Errors.csv
