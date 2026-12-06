@@ -1,0 +1,10 @@
+# Python dependencies used by the CAD research notebook
+numpy
+pandas
+scikit-learn
+scipy
+matplotlib
+seaborn
+requests
+ucimlrepo
+openpyxl
