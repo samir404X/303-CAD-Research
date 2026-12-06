@@ -1,0 +1,319 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{url}
+\usepackage{xcolor}
+\usepackage{balance}
+
+\newcommand{\CAD}{\text{CAD}}
+
+\begin{document}
+
+\title{Compact Clinical Feature Sets for Coronary Artery Disease Classification: Nested Cross-Validation and Multi-Cohort External Evaluation}
+
+
+\author{
+\IEEEauthorblockN{Md Fahim Hassan Samir, Mirza Afif Uddin, and Sujon Rahman Mollick}
+\IEEEauthorblockA{
+\textit{Department of Computer Science and Engineering}\\
+\textit{East West University}\\
+A/2, Jahurul Islam Avenue, Jahurul Islam City, Aftabnagar, Dhaka-1212, Bangladesh
+}
+}
+
+
+\maketitle
+
+\begin{abstract}
+Machine-learning models for coronary artery disease (CAD) classification are often evaluated on a single dataset, leaving uncertainty about their transportability across cohorts with different disease prevalence and feature completeness. This study compared compact feature sets and four conventional classifiers using a Cleveland development cohort and three primary external cohorts (Hungary, Switzerland, and Veterans Affairs [VA]); a Z-Alizadeh cohort was used for exploratory cross-source evaluation. Three feature sets were evaluated: age and sex (M0\_Core), age, sex, and blood pressure (M1\_Clinical), and age, sex, blood pressure, and fasting blood sugar above 120 (M2\_Extended). Logistic regression, decision tree, random forest, and radial-basis-function support vector machine (RBF-SVM) models were assessed using nested cross-validation, pooled out-of-fold predictions, external discrimination, calibration, decision-curve analysis, and feature-importance methods. In primary external validation, M1\_Clinical with RBF-SVM achieved the highest macro ROC-AUC (0.6255, SD 0.0496), whereas M1\_Clinical logistic regression achieved the highest macro average precision (0.7671). M0\_Core random forest achieved the highest macro balanced accuracy (0.5841). No pairwise feature-set ROC-AUC comparison within the primary external cohorts remained significant after Holm or Benjamini--Hochberg correction. Platt scaling reduced the macro mean log-loss across primary external model--cohort evaluations, but did not consistently improve Brier score or calibration across cohorts. Age and sex contributed most strongly to model importance estimates, while the incremental contribution of blood pressure and fasting blood sugar was comparatively small. The results demonstrate a marked development-to-external performance gap and substantial cohort heterogeneity, supporting cautious interpretation and further independent validation before clinical use.
+\end{abstract}
+
+\begin{IEEEkeywords}
+coronary artery disease, machine learning, external validation, nested cross-validation, probability calibration, decision-curve analysis, feature importance
+\end{IEEEkeywords}
+
+\section{Introduction}
+Coronary artery disease (CAD) remains an important diagnostic challenge, and computational prediction tools have been investigated as a means of combining routinely available patient characteristics. Early work on the Cleveland heart-disease data established a probabilistic approach to CAD diagnosis and examined its performance in additional clinical cohorts \cite{detrano1989international}. Subsequent studies have applied data-mining and machine-learning methods to CAD datasets, including the Z-Alizadeh Sani cohort \cite{alizadehsani2013data}. More broadly, machine-learning methods have been studied for cardiovascular risk prediction using large routine-care and population datasets \cite{weng2017machine,alaa2019automated}.
+
+Reported discrimination alone, however, is not sufficient to establish that a prediction model is useful across clinical settings. Model performance should be considered in terms of discrimination, calibration, and—when clinical decisions are contemplated—decision-analytic measures \cite{steyerberg2010performance}. Calibration is particularly important when predicted probabilities are interpreted as individual risk estimates; poor calibration can persist even when discrimination appears acceptable \cite{vancalster2019calibration}. Decision-curve analysis (DCA) provides a framework for examining net benefit across decision thresholds \cite{vickers2006decision}.
+
+A further concern is that many CAD classification studies use a single dataset or a random train--test split. Such designs provide limited evidence about transportability to cohorts with different case mix, prevalence, and missing-data patterns. Explainability methods such as SHapley Additive exPlanations (SHAP) can describe feature contributions, but their outputs should be interpreted as model explanations rather than causal effects \cite{lundberg2017unified}. Transparent reporting of clinical prediction model development and evaluation is also emphasized by the TRIPOD+AI guidance \cite{collins2024tripodai}.
+
+This study evaluates compact feature sets and four conventional machine-learning algorithms using a development cohort and multiple external datasets. The objectives are to: 1) compare discrimination during nested cross-validation and pooled out-of-fold (OOF) evaluation; 2) assess transportability across three primary external cohorts and one exploratory cross-source cohort; 3) compare raw and calibrated probabilities; 4) examine decision curves; and 5) characterize feature importance and prediction errors. The emphasis is on cross-cohort performance and the limits of generalization, rather than identifying a universally deployable model.
+
+\section{Related Work}
+
+\subsection{CAD Classification Datasets and Machine Learning}
+The UCI Heart Disease repository contains data from the Cleveland, Hungarian, Switzerland, and VA Long Beach sources \cite{janosi1989heart}. The original international application of a probability algorithm for CAD diagnosis provided an early example of evaluating a model across clinical cohorts rather than relying only on its derivation sample \cite{detrano1989international}. The Z-Alizadeh Sani dataset was subsequently introduced for CAD diagnosis using demographic, symptom, examination, electrocardiographic, laboratory, and echocardiographic variables \cite{alizadehsani2013data}. These resources have supported a broad range of classification experiments, although differences in feature availability and disease prevalence complicate direct comparisons.
+
+Weng \emph{et al.} compared machine-learning algorithms with an established cardiovascular risk algorithm using routine primary-care data \cite{weng2017machine}. Alaa \emph{et al.} investigated automated machine learning for cardiovascular disease risk prediction in a large UK Biobank cohort and examined the contribution of additional predictors \cite{alaa2019automated}. These studies concern broader cardiovascular risk prediction and are not identical to the cross-sectional CAD classification task considered here. They nevertheless motivate careful comparison of model complexity, feature contribution, and external performance.
+
+\subsection{Evaluation Beyond Discrimination}
+Steyerberg \emph{et al.} describe a framework that combines discrimination, overall prediction error, calibration, and decision-analytic measures \cite{steyerberg2010performance}. Van Calster \emph{et al.} emphasize that calibration is a central requirement for reliable predictive analytics \cite{vancalster2019calibration}. Vickers and Elkin introduced DCA to evaluate the net benefit of prediction-guided decisions over a range of thresholds \cite{vickers2006decision}. These principles inform the present study's use of ROC-AUC, average precision, Brier score, log-loss, calibration intercept and slope, and DCA.
+
+\subsection{Interpretability and Reporting}
+SHAP provides a unified approach to assigning feature-attribution values to individual predictions \cite{lundberg2017unified}. For clinical prediction models using regression or machine-learning methods, the TRIPOD+AI statement provides updated reporting guidance \cite{collins2024tripodai}. The present work includes permutation importance, SHAP summaries, cohort-level error analysis, and explicit reporting of missingness and external-validation limitations.
+
+\section{Materials and Methods}
+
+\subsection{Study Design and Cohorts}
+The Cleveland cohort (303 patients) was used for model development. Three datasets were treated as primary external-validation cohorts: Hungary (294 patients), Switzerland (123 patients), and VA (200 patients). The Z-Alizadeh cohort (303 patients) was evaluated separately as an exploratory cross-source cohort. For the UCI cohorts, the binary target was defined as CAD when the original \texttt{num} value was greater than zero and normal otherwise; for Z-Alizadeh, the \texttt{Cath} labels were mapped to normal (0) and CAD (1). The primary external analysis comprised 36 model--feature-set--cohort evaluations (three feature sets, four classifiers, and three cohorts); the exploratory analysis comprised 12 additional evaluations. The Heart Disease datasets are documented by the UCI Machine Learning Repository \cite{janosi1989heart}. The Z-Alizadeh Sani cohort was introduced in prior CAD data-mining work \cite{alizadehsani2013data} and is separately catalogued by UCI \cite{alizadehsani2013zalisadeh}.
+
+\begin{table}[!t]
+\caption{Cohort Characteristics and Feature Missingness}
+\label{tab:cohorts}
+\centering
+\scriptsize
+\begin{tabular}{lrrrrrr}
+\toprule
+Cohort & $N$ & Normal & CAD & CAD (\%) & BP miss. & FBS miss.\\
+\midrule
+Cleveland & 303 & 164 & 139 & 45.9 & 0 & 0\\
+Hungary & 294 & 188 & 106 & 36.1 & 1 & 8\\
+Switzerland & 123 & 8 & 115 & 93.5 & 2 & 75\\
+VA & 200 & 51 & 149 & 74.5 & 57 & 7\\
+Z-Alizadeh & 303 & 87 & 216 & 71.3 & 0 & 0\\
+\bottomrule
+\end{tabular}
+\vspace{2pt}
+\begin{minipage}{\columnwidth}
+\footnotesize\textit{Note:} VA, Veterans Affairs; BP, blood pressure; FBS, fasting blood sugar. Missingness values represent the number of patients with unavailable measurements.
+\end{minipage}
+\end{table}
+
+As shown in Table~\ref{tab:cohorts}, CAD prevalence varied substantially across cohorts, ranging from 36.1\% in Hungary to 93.5\% in Switzerland. Missingness also differed across cohorts, particularly for blood pressure in VA and fasting blood sugar in Switzerland. These differences were considered when interpreting external-validation results.
+
+\subsection{Predictor Sets and Classifiers}
+Three prespecified feature sets were compared: M0\_Core (age, sex), M1\_Clinical (age, sex, BP), and M2\_Extended (age, sex, BP, FBS above 120). Age and BP were treated as continuous predictors; sex and the FBS indicator were treated as binary predictors. BP was mapped directly from \texttt{trestbps} in the UCI cohorts and the \texttt{BP} field in Z-Alizadeh, without an additional unit conversion; the harmonization notebook does not record a shared unit label. The original numerical sex coding was retained for the UCI cohorts, while Z-Alizadeh text categories were mapped to 1 for male and 0 for female. The cross-cohort compatibility audit confirmed binary 0/1 values for sex. The original UCI FBS indicator was retained as supplied; for Z-Alizadeh, numerical FBS was converted to an indicator for values greater than 120 mg/dL. In the Hungary, Switzerland, and VA source files, question-mark entries were parsed as missing and zero values in \texttt{trestbps} were treated as missing. Four classifiers were evaluated: logistic regression, decision tree, random forest, and radial-basis-function support vector machine (RBF-SVM). This design compared progressively larger feature sets while keeping the predictor definitions and model families fixed.
+
+\subsection{Model Development and Internal Evaluation}
+All models were developed using the Cleveland cohort (303 patients). Nested stratified cross-validation was used for model assessment and hyperparameter selection. The outer loop used five folds with shuffling and random state 42. Within each outer training partition, GridSearchCV used three-fold stratified cross-validation with shuffling and random state 43; ROC-AUC was the hyperparameter-selection metric. The held-out outer fold was not used for preprocessing or tuning.
+
+Preprocessing was included in each model pipeline. Age and BP were processed using median imputation followed by standard scaling. Sex and the binary FBS indicator were imputed using the most frequent value and were not scaled. The preprocessing transformer was fitted separately within each training partition, so imputation statistics and scaling parameters were not estimated from validation-fold or external-cohort observations.
+
+The classifier search spaces were as follows. Logistic regression used the \texttt{liblinear} solver, a maximum of 3,000 iterations, and \(C \in \{0.01, 0.1, 1, 10\}\). Decision trees used maximum depths of \(\{\text{None}, 3, 5\}\) and minimum leaf sizes of \(\{1, 3\}\). Random forests used 200 trees, maximum depths of \(\{\text{None}, 5\}\), and minimum leaf sizes of \(\{1, 3\}\). RBF-SVM used \(C \in \{0.1, 1, 10\}\) and \(\gamma \in \{\mathrm{scale}, \mathrm{auto}\}\). The estimators used random state 42; the SVM probability option was enabled to obtain probability predictions.
+
+After nested cross-validation, a separate five-fold stratified search was conducted on the complete Cleveland cohort, using random state 44 and the same ROC-AUC objective. The selected pipeline for each feature-set--classifier combination was refitted on all 303 Cleveland patients. Logistic regression selected \(C=10\) for all three feature sets. Random forest selected a maximum depth of 5 and a minimum leaf size of 3 for all feature sets. Decision trees selected a maximum depth of 3, with minimum leaf sizes of 3, 1, and 3 for M0\_Core, M1\_Clinical, and M2\_Extended, respectively. RBF-SVM selected \(C=1\), with \texttt{auto} for M0\_Core and M2\_Extended and \texttt{scale} for M1\_Clinical.
+
+The nested procedure produced five outer-fold records for each of the 12 feature-set--classifier combinations (60 records in total). Pooled out-of-fold (OOF) predictions were retained for all 12 combinations, with 303 patient-level predictions per combination. The recorded computational environment was Python 3.13.16, scikit-learn 1.6.1, NumPy 2.4.6, and pandas 2.2.3.
+
+\subsection{External Validation}
+The final Cleveland-trained models were applied without refitting to Hungary, Switzerland, VA, and Z-Alizadeh. Hungary, Switzerland, and VA were designated the three primary external-validation cohorts; Z-Alizadeh was treated as an exploratory cross-source cohort. The external prediction archive contained 48 raw prediction sets (three feature sets, four classifiers, and four datasets). A fixed probability threshold of 0.50 was used for threshold-based external metrics. Primary external macro metrics were calculated as unweighted means across the three primary cohorts; the reported ROC-AUC standard deviation describes variation among those cohort-specific values. No external cohort was used for model fitting, hyperparameter selection, calibration fitting, or threshold adjustment.
+
+\subsection{Calibration and Decision-Curve Analysis}
+Platt scaling and isotonic regression were fitted separately for each feature-set--classifier combination using only the 303 Cleveland development OOF predictions. Platt scaling used logistic regression on the logit-transformed OOF probabilities; isotonic regression was fitted directly to the OOF probabilities with predictions outside the fitted range clipped to the endpoint values. The fitted calibrators were then applied unchanged to external raw probabilities; external outcomes were not used to fit either calibrator. Raw, Platt-scaled, and isotonic probabilities were evaluated across all 48 model--dataset combinations, yielding 144 probability-evaluation records. Calibration was assessed using the Brier score, Brier skill score, log-loss, expected calibration error (ECE), maximum calibration error (MCE), calibration-in-the-large/intercept, and calibration slope. External calibration intercepts and slopes were estimated for assessment only.
+
+Decision-curve analysis (DCA) was performed for M1\_Clinical logistic regression and RBF-SVM using raw, Platt-scaled, and isotonic predictions over threshold probabilities from 0.05 to 0.50 in increments of 0.01. The DCA figure includes only the three primary external cohorts. This interval is an exploratory analysis range and has not been justified against a prespecified clinical decision or harm--benefit trade-off.
+
+\subsection{Performance Metrics and Statistical Comparisons}
+Discrimination was assessed using ROC-AUC and average precision (AP). Threshold-based metrics included accuracy, balanced accuracy, sensitivity, specificity, precision, F1-score, and Matthews correlation coefficient (MCC). Balanced accuracy was calculated as
+\begin{equation}
+\mathrm{BA}=\frac{\mathrm{Sensitivity}+\mathrm{Specificity}}{2}.
+\end{equation}
+The Brier score was calculated as
+\begin{equation}
+\mathrm{BS}=\frac{1}{N}\sum_{i=1}^{N}(y_i-p_i)^2,
+\end{equation}
+where $y_i$ is the observed binary outcome and $p_i$ is the predicted probability. Log-loss was calculated as
+\begin{equation}
+\mathrm{LL}=-\frac{1}{N}\sum_{i=1}^{N}\left[y_i\log(p_i)+(1-y_i)\log(1-p_i)\right].
+\end{equation}
+DCA net benefit at threshold $p_t$ was defined as
+\begin{equation}
+\mathrm{NB}=\frac{TP}{N}-\frac{FP}{N}\frac{p_t}{1-p_t}.
+\end{equation}
+
+Paired comparisons were conducted between feature sets within each algorithm and cohort. For each comparison, 5,000 class-stratified bootstrap resamples were generated by sampling positive and negative cases separately with replacement; the same resampled patient indices were applied to both feature sets. Two-sided 95\% percentile confidence intervals were calculated from the paired differences. Paired permutation tests used 5,000 iterations in which the two feature sets' prediction outputs were randomly exchanged at the individual-patient level. Permutation \(p\)-values used an add-one correction. The random-number generator seed was 20261205.
+
+The audit comprised 288 comparisons (four datasets, four classifiers, three feature-set pairs, and six metrics): 216 in the primary external track and 72 in the exploratory track. Holm family-wise error correction and Benjamini--Hochberg false-discovery-rate correction were applied across the complete 288-test family and separately within each validation track. For ROC-AUC, corrections were also applied across the 48-test family and separately within the primary (36 comparisons) and exploratory (12 comparisons) tracks. A nominal \(p<0.05\) threshold was used.
+
+\subsection{Feature Importance and Error Analysis}
+Permutation importance was evaluated on held-out Cleveland development folds using 100 permutations per feature--model combination; importance was summarized as the reduction in ROC-AUC after feature permutation. SHAP mean absolute values were estimated on the Cleveland development cohort using a KernelExplainer with a 30-patient background sample and a 60-patient explanation sample. Confusion matrices and patient-level error profiles were examined across external cohorts. Missing feature columns in error profiles were treated as structural when a feature was not part of the corresponding feature set; they were not interpreted as failed model outputs.
+
+\section{Results}
+
+\subsection{Internal Development Performance}
+During nested cross-validation, M0\_Core RBF-SVM achieved the highest mean ROC-AUC (0.7286, SD 0.0501). M2\_Extended random forest was close behind (0.7281, SD 0.0631). M2\_Extended RBF-SVM achieved the highest mean AP (0.6811) and balanced accuracy (0.6736) across the nested folds. In pooled OOF evaluation, M2\_Extended random forest achieved the highest ROC-AUC (0.7281), while M2\_Extended RBF-SVM achieved the highest AP (0.6590) and balanced accuracy (0.6733). Thus, the preferred configuration depended on the metric and whether fold-averaged or pooled OOF results were considered.
+
+\begin{table}[!t]
+\caption{Best Development Results by Evaluation Procedure}
+\label{tab:development}
+\centering
+\scriptsize
+\begin{tabular}{llll}
+\toprule
+Metric & Procedure & Best configuration & Value\\
+\midrule
+ROC-AUC & Nested CV & M0\_Core / RBF-SVM & $0.7286\pm0.0501$\\
+AP & Nested CV & M2\_Extended / RBF-SVM & 0.6811\\
+Bal. acc. & Nested CV & M2\_Extended / RBF-SVM & 0.6736\\
+ROC-AUC & Pooled OOF & M2\_Extended / RF & 0.7281\\
+AP & Pooled OOF & M2\_Extended / RBF-SVM & 0.6590\\
+Bal. acc. & Pooled OOF & M2\_Extended / RBF-SVM & 0.6733\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Primary External Discrimination}
+M1\_Clinical RBF-SVM achieved the highest macro ROC-AUC across the three primary external cohorts (0.6255, SD 0.0496; range 0.5722--0.6705). M1\_Clinical random forest ranked second (0.6241, SD 0.0449). M1\_Clinical logistic regression achieved the highest macro AP (0.7671) and a macro balanced accuracy of 0.5758. The highest macro balanced accuracy across all 12 configurations was observed for M0\_Core random forest (0.5841), despite its lower macro ROC-AUC (0.5907).
+
+\begin{table}[!t]
+\caption{Leading Configurations in Primary External Validation}
+\label{tab:ranking}
+\centering
+\scriptsize
+\begin{tabular}{llrrr}
+\toprule
+Feature set & Algorithm & Macro AUC & Macro AP & Macro BA\\
+\midrule
+M1 & RBF-SVM & 0.6255 & 0.7365 & 0.5535\\
+M1 & Random forest & 0.6241 & 0.7470 & 0.5535\\
+M1 & Logistic regression & 0.6191 & 0.7671 & 0.5758\\
+M2 & RBF-SVM & 0.6159 & 0.7419 & 0.5599\\
+M2 & Logistic regression & 0.6138 & 0.7595 & 0.5815\\
+M0 & Random forest & 0.5907 & 0.7329 & 0.5841\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Fig.~\ref{fig:ranking} presents the full 12-configuration ranking. Dataset-specific results also varied: M1\_Clinical logistic regression achieved the highest ROC-AUC in Hungary (0.6925) and VA (0.6366), while M1\_Clinical RBF-SVM achieved the highest ROC-AUC in Switzerland (0.6337). The difference between the strongest and next strongest macro ROC-AUC configurations was small.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/Figure_01_External_ROC_AUC.png}
+\caption{Macro ROC-AUC ranking across the three primary external cohorts. Error bars show the standard deviation of the three cohort-specific ROC-AUC values.}
+\label{fig:ranking}
+\end{figure}
+
+\subsection{Multiple-Comparison Analysis}
+None of the 36 primary external pairwise feature-set ROC-AUC comparisons remained significant after Holm or Benjamini--Hochberg correction within the primary track. Four primary ROC-AUC confidence intervals excluded zero, showing that interval-based and permutation-based conclusions were not fully concordant. Among the 216 primary all-metric comparisons, seven unadjusted tests were significant, but none remained significant after either within-track correction. In the exploratory track, four of 12 ROC-AUC comparisons were significant before correction; two remained significant after Holm correction and three after Benjamini--Hochberg correction. Among the 72 exploratory all-metric comparisons, 10 unadjusted tests and two Benjamini--Hochberg-adjusted tests were significant; none survived Holm correction. Sixteen CI--permutation discordances were recorded across the 288 comparisons. Exploratory findings are reported separately and are not treated as primary external evidence.
+
+\subsection{Calibration}
+Across the 36 primary external model--cohort evaluations per method, equally weighting each configuration and cohort, the macro mean Brier scores were 0.2229 for raw probabilities, 0.2271 for Platt scaling, and 0.2227 for isotonic regression. The corresponding macro mean log-loss values were 0.7090, 0.6478, and 0.6893. Platt scaling therefore reduced mean log-loss, but did not improve mean Brier score. The dataset-level results were heterogeneous. For Switzerland, mean calibration slopes across the 12 configurations were 0.1275 (raw), 0.2569 (Platt), and 0.0211 (isotonic), indicating substantial calibration limitations despite recalibration. In Hungary, Platt scaling increased the mean slope to 1.1838 from 0.6304 for raw probabilities; in VA, it increased the mean slope to 0.9539 from 0.5779. These descriptive averages should not be interpreted as evidence that one calibration method is uniformly superior.
+
+\begin{table}[!t]
+\caption{Primary External Calibration Summary (Mean Across 12 Configurations per Cohort)}
+\label{tab:calibration}
+\centering
+\scriptsize
+\begin{tabular}{llrrr}
+\toprule
+Cohort & Method & Brier & Log-loss & Slope\\
+\midrule
+Hungary & Raw & 0.2175 & 0.6429 & 0.6304\\
+ & Platt & 0.2186 & 0.6254 & 1.1838\\
+ & Isotonic & 0.2181 & 0.6504 & 0.5297\\
+\midrule
+Switzerland & Raw & 0.2478 & 0.8710 & 0.1275\\
+ & Platt & 0.2483 & 0.6986 & 0.2569\\
+ & Isotonic & 0.2444 & 0.8000 & 0.0211\\
+\midrule
+VA & Raw & 0.2033 & 0.6131 & 0.5779\\
+ & Platt & 0.2143 & 0.6195 & 0.9539\\
+ & Isotonic & 0.2057 & 0.6176 & 0.4807\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Fig.~\ref{fig:brier} compares Brier scores for the two leading M1\_Clinical models. The figure is limited to logistic regression and RBF-SVM, and should not be interpreted as a summary of all 12 model configurations.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/Figure_02_Calibration_Brier.png}
+\caption{Raw and calibrated Brier scores for M1\_Clinical RBF-SVM and logistic regression across the primary external cohorts.}
+\label{fig:brier}
+\end{figure*}
+
+\subsection{Decision-Curve Analysis}
+The supplied DCA figure compares raw, Platt-scaled, and isotonic probabilities for M1\_Clinical logistic regression and RBF-SVM over thresholds from 0.05 to 0.50. The net-benefit profiles differed by cohort. The curves were relatively close within each cohort, and no single model--calibration combination consistently dominated across Hungary, Switzerland, and VA. The high prevalence in Switzerland and VA also affects the treat-all reference curve and the scale of net benefit. These plots are descriptive and do not establish a clinically optimal threshold.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/Figure_03_Decision_Curve.png}
+\caption{Decision-curve analysis for M1\_Clinical logistic regression and RBF-SVM using raw, Platt-scaled, and isotonic probabilities in the primary external cohorts.}
+\label{fig:dca}
+\end{figure*}
+
+\subsection{Feature Importance}
+Permutation importance and SHAP summaries consistently placed age and sex above the additional variables. Averaged across the four algorithms, the M1\_Clinical permutation AUC drops were 0.0873 for age, 0.1096 for sex, and 0.0067 for bp. In M2\_Extended, the corresponding values were 0.1010 for age, 0.1064 for sex, 0.0176 for bp, and 0.0038 for fbs\_gt120. Mean absolute SHAP values showed a similar pattern: in M2\_Extended, age was 0.1250, sex 0.0999, bp 0.0302, and fbs\_gt120 0.0087. These values describe model reliance and attribution within the evaluated development data; they do not establish causal effects.
+
+\begin{table}[!t]
+\caption{Feature Importance Averaged Across Algorithms}
+\label{tab:importance}
+\centering
+\scriptsize
+\begin{tabular}{llrr}
+\toprule
+Feature set & Feature & Permutation AUC drop & Mean $|$SHAP$|$\\
+\midrule
+M0 & Age & 0.1233 & 0.1358\\
+M0 & Sex & 0.1161 & 0.1020\\
+M1 & Age & 0.0873 & 0.1239\\
+M1 & Sex & 0.1096 & 0.0971\\
+M1 & BP & 0.0067 & 0.0304\\
+M2 & Age & 0.1010 & 0.1250\\
+M2 & Sex & 0.1064 & 0.0999\\
+M2 & BP & 0.0176 & 0.0302\\
+M2 & FBS $>120$ & 0.0038 & 0.0087\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Error Analysis}
+The M1\_Clinical logistic-regression model illustrates the variation in classification errors across cohorts. In Hungary, it produced 136 true negatives, 52 false positives, 53 false negatives, and 53 true positives (sensitivity 0.5000; specificity 0.7234). In Switzerland, it produced 3 true negatives, 5 false positives, 35 false negatives, and 80 true positives (sensitivity 0.6957; specificity 0.3750). In VA, it produced 13 true negatives, 38 false positives, 14 false negatives, and 135 true positives (sensitivity 0.9060; specificity 0.2549). Thus, high sensitivity in VA was accompanied by low specificity. This trade-off is important when interpreting model performance at the fixed 0.50 classification threshold.
+
+Across the 192 error-profile rows, 64 missing BP cells were structural because BP is excluded from M0\_Core. Of the 132 missing FBS cells, 128 were structural because FBS is excluded from M0\_Core and M1\_Clinical; the remaining four occurred in the M2\_Extended Switzerland true-negative groups, where no source FBS values were available for those groups. These entries were retained as missing rather than filled with artificial values.
+
+\section{Discussion}
+The principal finding is that model performance decreased when moving from the Cleveland development cohort to the primary external cohorts. The best nested cross-validation ROC-AUC was 0.7286, whereas the highest macro ROC-AUC in primary external validation was 0.6255. This gap suggests that development-set discrimination did not transfer fully across the evaluated datasets. Differences in prevalence, case mix, and feature completeness are plausible contributors, although the current analysis does not isolate their individual effects. Direct BP mapping without a documented common unit conversion may also contribute to measurement heterogeneity across sources.
+
+M1\_Clinical was the strongest feature set by macro external ROC-AUC, but its advantage over the leading alternatives was small and not supported by corrected primary statistical comparisons. The metric-specific rankings also differed: logistic regression led in macro AP, while M0\_Core random forest led in macro balanced accuracy. Consequently, the results do not support describing a single model as best across all performance dimensions.
+
+The incremental value of the additional clinical variables was limited in the supplied importance analyses. Blood pressure showed small permutation and SHAP contributions, while fasting blood sugar above 120 had the smallest average contribution in M2\_Extended. This does not demonstrate that these variables are clinically unimportant; it indicates only that their incremental contribution was limited within these feature sets, algorithms, and data.
+
+Calibration results further qualify the discrimination findings. Platt scaling reduced mean log-loss across the primary external evaluation records, but the mean Brier score did not improve. Switzerland showed particularly weak calibration slopes for all three probability sources. The prevalence in Switzerland was 93.5\%, with only eight normal cases, which limits the stability of specificity and calibration estimates. Calibration should therefore be assessed locally before probabilities are used for decisions.
+
+DCA showed cohort-dependent net-benefit patterns and no uniform dominance by one model or calibration method. The threshold range was exploratory in the absence of a documented target clinical decision and a prespecified harm--benefit trade-off. DCA should not be used to claim clinical utility until the intended decision, threshold range, and consequences of false-positive and false-negative classifications are clinically justified.
+
+Finally, the multiple-testing results reinforce the need for restraint. Although several unadjusted comparisons and some exploratory adjusted comparisons were significant, none of the primary external pairwise feature-set ROC-AUC comparisons survived correction. The 16 CI--permutation discordances also indicate that inferential conclusions depend on the comparison procedure. The strongest defensible conclusion is therefore comparative and descriptive: M1\_Clinical was the leading feature set by macro external ROC-AUC, but evidence for a statistically reliable advantage was not established.
+
+\section{Limitations}
+Several limitations should be considered. First, the development cohort contained 303 patients, which constrains the complexity of models that can be reliably estimated. Second, external cohorts differed substantially in prevalence and missingness; Switzerland contained only eight normal cases, while VA had 57 missing BP values and Switzerland had 75 missing FBS values. Third, the feature sets were intentionally compact and do not represent a comprehensive clinical assessment of CAD. Fourth, BP was mapped directly from source fields without a documented common unit conversion, so strict measurement equivalence across cohorts cannot be assumed. Fifth, although the training, tuning, preprocessing, and calibration procedures are now specified, the analysis remains dependent on the definitions and quality of the original retrospective datasets. Sixth, the DCA thresholds were explored over a fixed range and have not been linked to a prespecified clinical decision or harm--benefit trade-off. Finally, the study does not establish prospective clinical effectiveness or an impact on patient outcomes.
+
+\section{Conclusion}
+This study compared three compact feature sets and four machine-learning algorithms using nested cross-validation and multi-cohort external evaluation for CAD classification. M1\_Clinical RBF-SVM achieved the highest macro ROC-AUC in primary external validation, while M1\_Clinical logistic regression achieved the highest macro average precision. However, the performance differences were small, no primary external ROC-AUC comparison survived multiple-testing correction, and calibration varied substantially across cohorts. The findings support external validation and cohort-specific probability assessment as essential steps in CAD model evaluation. None of the evaluated models should be considered ready for clinical deployment without additional independent validation and clinically justified decision thresholds.
+
+
+\section*{ACKNOWLEDGMENT}
+
+The authors would like to express their sincere
+gratitude to Mohammad Manzurul Islam,
+Associate Professor, Department of Computer
+Science and Engineering, East West University,
+for his valuable supervision, academic guidance,
+and constructive feedback throughout this research.
+
+
+\balance
+\begin{thebibliography}{00}
+\small
+\setlength{\itemsep}{0pt}
+\bibitem{detrano1989international} R. Detrano \emph{et al.}, ``International application of a new probability algorithm for the diagnosis of coronary artery disease,'' \emph{Am. J. Cardiol.}, vol. 64, no. 5, pp. 304--310, 1989, doi: 10.1016/0002-9149(89)90524-9.
+\bibitem{janosi1989heart} A. Janosi \emph{et al.}, ``Heart Disease,'' UCI Machine Learning Repository, 1989, doi: 10.24432/C52P4X.
+\bibitem{alizadehsani2013data} R. Alizadehsani \emph{et al.}, ``A data mining approach for diagnosis of coronary artery disease,'' \emph{Comput. Methods Programs Biomed.}, vol. 111, no. 1, pp. 52--61, 2013, doi: 10.1016/j.cmpb.2013.03.004.
+\bibitem{alizadehsani2013zalisadeh} R. Alizadehsani, M. Roshanzamir, and Z. Sani, ``Z-Alizadeh Sani,'' UCI Machine Learning Repository, 2013, doi: 10.24432/C5Q31T.
+\bibitem{weng2017machine} S. F. Weng \emph{et al.}, ``Can machine-learning improve cardiovascular risk prediction using routine clinical data?'' \emph{PLOS ONE}, vol. 12, no. 4, p. e0174944, 2017, doi: 10.1371/journal.pone.0174944.
+\bibitem{alaa2019automated} A. M. Alaa \emph{et al.}, ``Cardiovascular disease risk prediction using automated machine learning: A prospective study of 423,604 UK Biobank participants,'' \emph{PLOS ONE}, vol. 14, no. 5, p. e0213653, 2019, doi: 10.1371/journal.pone.0213653.
+\bibitem{steyerberg2010performance} E. W. Steyerberg \emph{et al.}, ``Assessing the performance of prediction models: A framework for traditional and novel measures,'' \emph{Epidemiology}, vol. 21, no. 1, pp. 128--138, 2010, doi: 10.1097/EDE.0b013e3181c30fb2.
+\bibitem{vickers2006decision} A. J. Vickers and E. B. Elkin, ``Decision curve analysis: A novel method for evaluating prediction models,'' \emph{Med. Decis. Making}, vol. 26, no. 6, pp. 565--574, 2006, doi: 10.1177/0272989X06295361.
+\bibitem{vancalster2019calibration} B. Van Calster \emph{et al.}, ``Calibration: The Achilles heel of predictive analytics,'' \emph{BMC Med.}, vol. 17, no. 1, p. 230, 2019, doi: 10.1186/s12916-019-1466-7.
+\bibitem{lundberg2017unified} S. M. Lundberg and S.-I. Lee, ``A unified approach to interpreting model predictions,'' in \emph{Advances in Neural Information Processing Systems}, vol. 30, 2017.
+\bibitem{collins2024tripodai} G. S. Collins \emph{et al.}, ``TRIPOD+AI statement: Updated guidance for reporting clinical prediction models that use regression or machine learning methods,'' \emph{BMJ}, vol. 385, p. e078378, 2024, doi: 10.1136/bmj-2023-078378.
+\end{thebibliography}
+
+\end{document}
